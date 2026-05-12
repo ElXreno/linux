@@ -122,7 +122,7 @@ static bool msm_separate_gpu_kms_auto(void)
 	return gpus > 1 || display_subsystems > 1;
 }
 
-bool msm_separate_gpu_kms_components(void)
+static bool msm_separate_gpu_kms_components(void)
 {
 	if (msm_count_gpus() == 0)
 		return true;
@@ -135,6 +135,16 @@ bool msm_separate_gpu_kms_components(void)
 	default:
 		return msm_separate_gpu_kms_auto();
 	}
+}
+
+bool msm_gpu_use_separate_drm_dev(struct platform_device *pdev)
+{
+	if (!pdev)
+		return msm_separate_gpu_kms_components();
+
+	return of_device_is_compatible(pdev->dev.of_node, "amd,imageon") ||
+	       (msm_separate_gpu_kms_components() &&
+		adreno_has_gpu(pdev->dev.of_node));
 }
 
 static int msm_drm_uninit(struct device *dev, const struct component_ops *gpu_ops)
@@ -1114,7 +1124,7 @@ static int add_gpu_components(struct device *dev,
 static int msm_drm_bind(struct device *dev)
 {
 	return msm_drm_init(dev,
-			    msm_separate_gpu_kms_components() ?
+			    msm_gpu_use_separate_drm_dev(NULL) ?
 				    &msm_kms_driver :
 				    &msm_driver,
 			    NULL);
@@ -1153,7 +1163,7 @@ int msm_drv_probe(struct device *master_dev,
 			return ret;
 	}
 
-	if (!msm_separate_gpu_kms_components()) {
+	if (!msm_gpu_use_separate_drm_dev(NULL)) {
 		ret = add_gpu_components(master_dev, &match);
 		if (ret)
 			return ret;
