@@ -322,6 +322,11 @@ int iris_close(struct file *filp)
 	iris_check_num_queued_internal_buffers(inst, V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE);
 	iris_check_num_queued_internal_buffers(inst, V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE);
 	iris_remove_session(inst);
+	if (inst->eos_kvaddr) {
+		dma_free_attrs(inst->core->dev, SZ_4K, inst->eos_kvaddr, inst->eos_device_addr,
+			       DMA_ATTR_WRITE_COMBINE | DMA_ATTR_NO_KERNEL_MAPPING);
+		inst->eos_kvaddr = NULL;
+	}
 	mutex_unlock(&inst->lock);
 	iris_inst_put(inst);
 
