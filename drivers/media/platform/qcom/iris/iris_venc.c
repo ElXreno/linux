@@ -94,6 +94,19 @@ static const u32 iris_venc_formats_noubwc_out[] = {
 	V4L2_PIX_FMT_NV12,
 };
 
+static void iris_venc_cap_formats(struct iris_inst *inst, const u32 **fmt, unsigned int *size)
+{
+	const struct iris_platform_data *data = inst->core->iris_platform_data;
+
+	if (data->inst_iris_fmts_enc) {
+		*fmt = data->inst_iris_fmts_enc;
+		*size = data->inst_iris_fmts_enc_size;
+	} else {
+		*fmt = iris_venc_formats_cap;
+		*size = ARRAY_SIZE(iris_venc_formats_cap);
+	}
+}
+
 static bool check_format(struct iris_inst *inst, u32 pixfmt, u32 type)
 {
 	const struct qcom_ubwc_cfg_data *ubwc = inst->core->ubwc_cfg;
@@ -111,8 +124,7 @@ static bool check_format(struct iris_inst *inst, u32 pixfmt, u32 type)
 		}
 		break;
 	case V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE:
-		fmt = iris_venc_formats_cap;
-		size = ARRAY_SIZE(iris_venc_formats_cap);
+		iris_venc_cap_formats(inst, &fmt, &size);
 		break;
 	default:
 		return false;
@@ -143,8 +155,7 @@ static u32 find_format_by_index(struct iris_inst *inst, u32 index, u32 type)
 		}
 		break;
 	case V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE:
-		fmt = iris_venc_formats_cap;
-		size = ARRAY_SIZE(iris_venc_formats_cap);
+		iris_venc_cap_formats(inst, &fmt, &size);
 		break;
 	default:
 		return 0;
