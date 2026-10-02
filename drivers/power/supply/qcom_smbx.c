@@ -415,12 +415,9 @@ static inline int smb_get_current_limit(struct smb_chip *chip,
 static int smb_get_iio_chan(struct smb_chip *chip, struct iio_channel *chan,
 			    int *val)
 {
-	int rc;
-	union power_supply_propval status;
+	int online;
 
-	rc = power_supply_get_property(chip->chg_psy, POWER_SUPPLY_PROP_STATUS,
-				       &status);
-	if (rc < 0 || status.intval != POWER_SUPPLY_STATUS_CHARGING) {
+	if (smb_get_prop_usb_online(chip, &online) || !online) {
 		*val = 0;
 		return 0;
 	}
