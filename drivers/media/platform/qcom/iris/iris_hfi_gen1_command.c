@@ -1181,6 +1181,11 @@ static int iris_hfi_gen1_session_get_property(struct iris_inst *inst, u32 packet
 	return iris_wait_for_session_response(inst, false);
 }
 
+static int iris_hfi_gen1_session_get_buf_req(struct iris_inst *inst)
+{
+	return iris_hfi_gen1_session_get_property(inst, HFI_PROPERTY_CONFIG_BUFFER_REQUIREMENTS);
+}
+
 static const struct iris_hfi_session_ops iris_hfi_gen1_session_ops = {
 	.session_open = iris_hfi_gen1_session_open,
 	.session_set_config_params = iris_hfi_gen1_session_set_config_params,
@@ -1193,6 +1198,7 @@ static const struct iris_hfi_session_ops iris_hfi_gen1_session_ops = {
 	.session_stop = iris_hfi_gen1_session_stop,
 	.session_drain = iris_hfi_gen1_session_drain,
 	.session_close = iris_hfi_gen1_session_close,
+	.session_get_buf_req = iris_hfi_gen1_session_get_buf_req,
 };
 
 static struct iris_inst *iris_hfi_gen1_get_instance(void)

@@ -79,7 +79,8 @@ static void iris_hfi_gen1_read_changed_params(struct iris_inst *inst,
 		case HFI_PROPERTY_CONFIG_BUFFER_REQUIREMENTS:
 			data_ptr += sizeof(u32);
 			bufreq = (struct hfi_buffer_requirements *)data_ptr;
-			event.buf_count = bufreq->count_min;
+			event.buf_count = core->iris_platform_data->hfi_4xx ?
+					  bufreq->hold_count : bufreq->count_min;
 			data_ptr += sizeof(*bufreq);
 			break;
 		case HFI_INDEX_EXTRADATA_INPUT_CROP:
@@ -578,6 +579,14 @@ static void iris_hfi_gen1_session_buffer_requirements(struct iris_inst *inst,
 
 		if (type == BUF_TYPE_MAX)
 			continue;
+
+		if (inst->core->iris_platform_data->hfi_4xx) {
+			if (req->type == HFI_BUFFER_OUTPUT2 && !iris_split_mode_enabled(inst))
+				continue;
+
+			inst->fw_buf_size[type] = req->size;
+			continue;
+		}
 
 		/* on relevant platforms hold_count and min_count are swapped */
 		inst->buffers[type].min_count = req->hold_count;
