@@ -772,7 +772,7 @@ static void qcom_qg_external_power_changed(struct power_supply *psy)
 	struct qcom_qg_chip *chip = power_supply_get_drvdata(psy);
 
 	WRITE_ONCE(chip->settle_until, jiffies + msecs_to_jiffies(QG_SETTLE_MS));
-	mod_delayed_work(system_wq, &chip->poll_work, 0);
+	mod_delayed_work(system_percpu_wq, &chip->poll_work, 0);
 }
 
 static struct power_supply_desc batt_psy_desc = {
@@ -926,7 +926,7 @@ static int qcom_qg_resume(struct device *dev)
 		qcom_qg_good_ocv(chip);
 	mutex_unlock(&chip->lock);
 
-	mod_delayed_work(system_wq, &chip->poll_work, 0);
+	mod_delayed_work(system_percpu_wq, &chip->poll_work, 0);
 
 	return 0;
 }
