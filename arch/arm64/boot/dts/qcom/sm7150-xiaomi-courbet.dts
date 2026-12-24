@@ -467,10 +467,14 @@
 };
 
 &spi8 {
-	clock-frequency = <19200000>;
 	status = "okay";
 
-	/* ir-spi @ 0 */
+	irled@0 {
+		compatible = "ir-spi-led";
+		reg = <0x0>;
+
+		spi-max-frequency = <19200000>;
+	};
 };
 
 &swr1 {
