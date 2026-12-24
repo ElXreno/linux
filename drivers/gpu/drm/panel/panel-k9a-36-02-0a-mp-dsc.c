@@ -8,6 +8,7 @@
 #include <linux/gpio/consumer.h>
 #include <linux/module.h>
 #include <linux/of.h>
+#include <linux/sysfs.h>
 
 #include <video/mipi_display.h>
 
@@ -30,6 +31,7 @@ struct k9a_36_02_0a_mp_dsc {
 	struct drm_connector *connector;
 	struct drm_dsc_config dsc;
 	struct gpio_desc *reset_gpio;
+	unsigned int dynamic_fps;
 	bool sleep_out;
 };
 
@@ -179,6 +181,7 @@ static int k9a_36_02_0a_mp_dsc_prepare(struct drm_panel *panel)
 {
 	struct k9a_36_02_0a_mp_dsc *ctx = to_k9a_36_02_0a_mp_dsc(panel);
 	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
+	const struct k9a_36_02_0a_mp_dsc_mode *mode;
 	struct drm_dsc_picture_parameter_set pps;
 
 	if (ctx->sleep_out) {
@@ -187,8 +190,9 @@ static int k9a_36_02_0a_mp_dsc_prepare(struct drm_panel *panel)
 	}
 	k9a_36_02_0a_mp_dsc_reset(ctx);
 
-	k9a_36_02_0a_mp_dsc_on(&dsi_ctx,
-			       k9a_36_02_0a_mp_dsc_current_mode(ctx)->frame_rate);
+	mode = k9a_36_02_0a_mp_dsc_current_mode(ctx);
+	WRITE_ONCE(ctx->dynamic_fps, drm_mode_vrefresh(&mode->mode));
+	k9a_36_02_0a_mp_dsc_on(&dsi_ctx, mode->frame_rate);
 	ctx->sleep_out = true;
 
 	drm_dsc_pps_payload_pack(&pps, &ctx->dsc);
@@ -304,6 +308,7 @@ static int k9a_36_02_0a_mp_dsc_probe(struct mipi_dsi_device *dsi)
 				     "Failed to get reset-gpios\n");
 
 	ctx->dsi = dsi;
+	ctx->dynamic_fps = drm_mode_vrefresh(&k9a_36_02_0a_mp_dsc_modes[0].mode);
 	ctx->sleep_out = true;
 	mipi_dsi_set_drvdata(dsi, ctx);
 
@@ -368,12 +373,28 @@ static const struct of_device_id k9a_36_02_0a_mp_dsc_of_match[] = {
 };
 MODULE_DEVICE_TABLE(of, k9a_36_02_0a_mp_dsc_of_match);
 
+static ssize_t dynamic_fps_show(struct device *dev,
+				struct device_attribute *attr, char *buf)
+{
+	struct k9a_36_02_0a_mp_dsc *ctx = dev_get_drvdata(dev);
+
+	return sysfs_emit(buf, "%u\n", READ_ONCE(ctx->dynamic_fps));
+}
+static DEVICE_ATTR_RO(dynamic_fps);
+
+static struct attribute *k9a_36_02_0a_mp_dsc_attrs[] = {
+	&dev_attr_dynamic_fps.attr,
+	NULL
+};
+ATTRIBUTE_GROUPS(k9a_36_02_0a_mp_dsc);
+
 static struct mipi_dsi_driver k9a_36_02_0a_mp_dsc_driver = {
 	.probe = k9a_36_02_0a_mp_dsc_probe,
 	.remove = k9a_36_02_0a_mp_dsc_remove,
 	.driver = {
 		.name = "panel-k9a-36-02-0a-mp-dsc",
 		.of_match_table = k9a_36_02_0a_mp_dsc_of_match,
+		.dev_groups = k9a_36_02_0a_mp_dsc_groups,
 	},
 };
 module_mipi_dsi_driver(k9a_36_02_0a_mp_dsc_driver);
