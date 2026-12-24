@@ -484,6 +484,19 @@
 	/* ti,bq25968 (charger) @ 66 */
 };
 
+&lpass_tlmm {
+	pinctrl-0 = <&wcd_reset_default>;
+	pinctrl-names = "default";
+
+	wcd_reset_default: wcd-reset-default-state {
+		pins = "gpio24";
+		function = "gpio";
+		drive-strength = <16>;
+		bias-disable;
+		output-low;
+	};
+};
+
 &mdss {
 	memory-region = <&cont_splash_mem>;
 	/delete-property/ resets;

@@ -623,9 +623,9 @@ int lpi_pinctrl_probe(struct platform_device *pdev)
 
 	mutex_init(&pctrl->lock);
 
-	pctrl->ctrl = devm_pinctrl_register(dev, &pctrl->desc, pctrl);
-	if (IS_ERR(pctrl->ctrl)) {
-		ret = PTR_ERR(pctrl->ctrl);
+	ret = devm_pinctrl_register_and_init(dev, &pctrl->desc, pctrl,
+					     &pctrl->ctrl);
+	if (ret) {
 		dev_err(dev, "failed to add pin controller\n");
 		goto err_pinctrl;
 	}
@@ -633,6 +633,12 @@ int lpi_pinctrl_probe(struct platform_device *pdev)
 	ret = lpi_build_pin_desc_groups(pctrl);
 	if (ret)
 		goto err_pinctrl;
+
+	ret = pinctrl_enable(pctrl->ctrl);
+	if (ret) {
+		dev_err(dev, "failed to enable pin controller\n");
+		goto err_pinctrl;
+	}
 
 	ret = devm_gpiochip_add_data(dev, &pctrl->chip, pctrl);
 	if (ret) {

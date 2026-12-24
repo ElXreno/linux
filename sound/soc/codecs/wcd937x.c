@@ -2918,7 +2918,7 @@ static int wcd937x_probe(struct platform_device *pdev)
 	wcd937x->common.dev = dev;
 	wcd937x->common.max_bias = 3;
 
-	wcd937x->reset_gpio = devm_gpiod_get(dev, "reset", GPIOD_OUT_LOW);
+	wcd937x->reset_gpio = devm_gpiod_get(dev, "reset", GPIOD_OUT_HIGH);
 	if (IS_ERR(wcd937x->reset_gpio))
 		return dev_err_probe(dev, PTR_ERR(wcd937x->reset_gpio),
 				     "failed to reset wcd gpio\n");
