@@ -298,6 +298,7 @@ static int hci_uart_close(struct hci_dev *hdev)
 static int hci_uart_send_frame(struct hci_dev *hdev, struct sk_buff *skb)
 {
 	struct hci_uart *hu = hci_get_drvdata(hdev);
+	int err;
 
 	BT_DBG("%s: type %d len %d", hdev->name, hci_skb_pkt_type(skb),
 	       skb->len);
@@ -310,8 +311,10 @@ static int hci_uart_send_frame(struct hci_dev *hdev, struct sk_buff *skb)
 		return -EUNATCH;
 	}
 
-	hu->proto->enqueue(hu, skb);
+	err = hu->proto->enqueue(hu, skb);
 	percpu_up_read(&hu->proto_lock);
+	if (err)
+		return err;
 
 	hci_uart_tx_wakeup(hu);
 

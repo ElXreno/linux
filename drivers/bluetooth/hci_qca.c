@@ -909,8 +909,7 @@ static int qca_enqueue(struct hci_uart *hu, struct sk_buff *skb)
 	if (test_bit(QCA_SSR_TRIGGERED, &qca->flags)) {
 		/* As SSR is in progress, ignore the packets */
 		bt_dev_dbg(hu->hdev, "SSR is in progress");
-		kfree_skb(skb);
-		return 0;
+		return -ESHUTDOWN;
 	}
 
 	/* Prepend skb with frame type */
@@ -1354,6 +1353,7 @@ static int qca_set_baudrate(struct hci_dev *hdev, uint8_t baudrate)
 	struct hci_uart *hu = hci_get_drvdata(hdev);
 	struct qca_data *qca = hu->priv;
 	struct sk_buff *skb;
+	unsigned long timeout;
 	u8 cmd[] = { 0x01, 0x48, 0xFC, 0x01, 0x00 };
 
 	if (baudrate > QCA_BAUDRATE_3200000)
@@ -1376,8 +1376,14 @@ static int qca_set_baudrate(struct hci_dev *hdev, uint8_t baudrate)
 
 	/* Wait for the baudrate change request to be sent */
 
-	while (!skb_queue_empty(&qca->txq))
+	timeout = jiffies + CMD_TRANS_TIMEOUT;
+	while (!skb_queue_empty(&qca->txq)) {
+		if (time_after(jiffies, timeout)) {
+			bt_dev_err(hdev, "Timed out waiting for baudrate cmd tx");
+			return -ETIMEDOUT;
+		}
 		usleep_range(100, 200);
+	}
 
 	if (hu->serdev)
 		serdev_device_wait_until_sent(hu->serdev,
@@ -1765,8 +1771,10 @@ static void qca_port_close(struct hci_uart *hu)
 	 * left closed by a failed qca_port_open() is not closed again by
 	 * hci_uart_close() or hci_uart_unregister_device().
 	 */
-	if (test_and_clear_bit(HCI_UART_PROTO_READY, &hu->flags))
+	if (test_and_clear_bit(HCI_UART_PROTO_READY, &hu->flags)) {
+		serdev_device_write_flush(hu->serdev);
 		serdev_device_close(hu->serdev);
+	}
 }
 
 static int qca_port_open(struct hci_uart *hu)
@@ -2102,7 +2110,9 @@ out:
 	if (ret) {
 		qca_power_off(hu);
 
-		if (retries < MAX_INIT_RETRIES) {
+		if (ret != -EHOSTDOWN && ret != -ENODEV &&
+		    !test_bit(QCA_SUSPENDING, &qca->flags) &&
+		    retries < MAX_INIT_RETRIES) {
 			bt_dev_warn(hdev, "Retry BT power ON:%d", retries);
 			if (hu->serdev) {
 				qca_port_close(hu);
@@ -2303,6 +2313,8 @@ static void qca_power_off(struct hci_uart *hu)
 		if (test_bit(HCI_UART_PROTO_READY, &hu->flags)) {
 			host_set_baudrate(hu, 2400);
 			qca_send_power_pulse(hu, false);
+			serdev_device_write_flush(hu->serdev);
+			hci_uart_set_flow_control(hu, true);
 		}
 		break;
 	default:

@@ -6033,6 +6033,7 @@ int hci_dev_close_sync(struct hci_dev *hdev)
 
 	if (!test_and_clear_bit(HCI_UP, &hdev->flags)) {
 		cancel_delayed_work_sync(&hdev->cmd_timer);
+		hci_devcd_cancel(hdev);
 		hci_dev_clear_flag(hdev, HCI_CMD_DRAIN_WORKQUEUE);
 		return err;
 	}
@@ -6087,6 +6088,8 @@ int hci_dev_close_sync(struct hci_dev *hdev)
 	/* Avoid potential lockdep warnings from the *_flush() calls by
 	 * ensuring the workqueue is empty up front.
 	 */
+	hci_devcd_cancel(hdev);
+
 	drain_workqueue(hdev->workqueue);
 
 	hci_dev_lock(hdev);

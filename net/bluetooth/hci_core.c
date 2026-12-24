@@ -2907,6 +2907,12 @@ int hci_suspend_dev(struct hci_dev *hdev)
 	hci_cancel_cmd_sync(hdev, EHOSTDOWN);
 
 	hci_req_sync_lock(hdev);
+	if (!hdev_is_powered(hdev) ||
+	    hci_dev_test_flag(hdev, HCI_UNREGISTER)) {
+		hci_req_sync_unlock(hdev);
+		return 0;
+	}
+
 	ret = hci_suspend_sync(hdev);
 	hci_req_sync_unlock(hdev);
 
