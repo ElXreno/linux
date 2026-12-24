@@ -12,6 +12,7 @@
 #include <linux/of.h>
 #include <linux/of_device.h>
 #include <linux/platform_device.h>
+#include <linux/pm.h>
 #include <linux/property.h>
 #include <linux/pwrseq/consumer.h>
 #include <linux/regulator/consumer.h>
@@ -1400,6 +1401,7 @@ int ath10k_snoc_fw_indication(struct ath10k *ar, u64 type)
 		set_bit(ATH10K_SNOC_FLAG_REGISTERED, &ar_snoc->flags);
 		break;
 	case ATH10K_QMI_EVENT_FW_DOWN_IND:
+		WRITE_ONCE(ar_snoc->qmi->fw_ready, false);
 		set_bit(ATH10K_SNOC_FLAG_RECOVERY, &ar_snoc->flags);
 		set_bit(ATH10K_FLAG_CRASH_FLUSH, &ar->dev_flags);
 		if (test_bit(ATH10K_SNOC_FLAG_REGISTERED, &ar_snoc->flags))
@@ -1554,6 +1556,7 @@ static int ath10k_snoc_modem_notify(struct notifier_block *nb, unsigned long act
 
 			if (!notify_data->crashed && ath10k_qmi_modem_shutdown(ar))
 				ath10k_warn(ar, "failed to send modem shutdown to firmware\n");
+			WRITE_ONCE(ar_snoc->qmi->fw_ready, false);
 		}
 		break;
 
@@ -1953,6 +1956,52 @@ static void ath10k_snoc_shutdown(struct platform_device *pdev)
 	ath10k_snoc_free_resources(ar);
 }
 
+static bool ath10k_snoc_recovery_in_progress(struct ath10k *ar)
+{
+	struct ath10k_snoc *ar_snoc = ath10k_snoc_priv(ar);
+
+	if (!test_bit(ATH10K_SNOC_FLAG_REGISTERED, &ar_snoc->flags))
+		return false;
+
+	if (atomic_read(&ar->pending_recovery) ||
+	    work_busy(&ar->recovery_check_work) ||
+	    work_busy(&ar->restart_work) ||
+	    work_busy(&ar_snoc->qmi->event_work))
+		return true;
+
+	if (test_bit(ATH10K_SNOC_FLAG_RECOVERY, &ar_snoc->flags) &&
+	    !test_bit(ATH10K_SNOC_FLAG_MODEM_STOPPED, &ar_snoc->flags) &&
+	    !READ_ONCE(ar_snoc->qmi->fw_ready))
+		return true;
+
+	return false;
+}
+
+static int ath10k_snoc_pm_prepare(struct device *dev)
+{
+	struct ath10k *ar = dev_get_drvdata(dev);
+
+	if (ath10k_snoc_recovery_in_progress(ar))
+		return -EBUSY;
+
+	return 0;
+}
+
+static int ath10k_snoc_pm_suspend(struct device *dev)
+{
+	struct ath10k *ar = dev_get_drvdata(dev);
+
+	if (ath10k_snoc_recovery_in_progress(ar))
+		return -EBUSY;
+
+	return 0;
+}
+
+static const struct dev_pm_ops ath10k_snoc_pm_ops = {
+	.prepare = pm_sleep_ptr(ath10k_snoc_pm_prepare),
+	.suspend = pm_sleep_ptr(ath10k_snoc_pm_suspend),
+};
+
 static struct platform_driver ath10k_snoc_driver = {
 	.probe = ath10k_snoc_probe,
 	.remove = ath10k_snoc_remove,
@@ -1960,6 +2009,7 @@ static struct platform_driver ath10k_snoc_driver = {
 	.driver = {
 		.name = "ath10k_snoc",
 		.of_match_table = ath10k_snoc_dt_match,
+		.pm = pm_sleep_ptr(&ath10k_snoc_pm_ops),
 	},
 };
 module_platform_driver(ath10k_snoc_driver);

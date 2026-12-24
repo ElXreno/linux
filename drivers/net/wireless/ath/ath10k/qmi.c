@@ -521,7 +521,12 @@ int ath10k_qmi_wlan_enable(struct ath10k *ar,
 			   enum wlfw_driver_mode_enum_v01 mode,
 			   const char *version)
 {
+	struct ath10k_snoc *ar_snoc = ath10k_snoc_priv(ar);
+	struct ath10k_qmi *qmi = ar_snoc->qmi;
 	int ret;
+
+	if (!READ_ONCE(qmi->fw_ready))
+		return -ESHUTDOWN;
 
 	ath10k_dbg(ar, ATH10K_DBG_QMI, "qmi mode %d config %p\n",
 		   mode, config);
@@ -543,6 +548,12 @@ int ath10k_qmi_wlan_enable(struct ath10k *ar,
 
 int ath10k_qmi_wlan_disable(struct ath10k *ar)
 {
+	struct ath10k_snoc *ar_snoc = ath10k_snoc_priv(ar);
+	struct ath10k_qmi *qmi = ar_snoc->qmi;
+
+	if (!READ_ONCE(qmi->fw_ready))
+		return 0;
+
 	return ath10k_qmi_mode_send_sync_msg(ar, QMI_WLFW_OFF_V01);
 }
 
@@ -554,6 +565,9 @@ int ath10k_qmi_modem_shutdown(struct ath10k *ar)
 	struct wlfw_shutdown_req_msg_v01 req = {};
 	struct qmi_txn txn;
 	int ret;
+
+	if (!READ_ONCE(qmi->fw_ready))
+		return 0;
 
 	ret = qmi_txn_init(&qmi->qmi_hdl, &txn,
 			   wlfw_shutdown_resp_msg_v01_ei, &resp);
@@ -752,6 +766,9 @@ int ath10k_qmi_set_fw_log_mode(struct ath10k *ar, u8 fw_log_mode)
 	struct qmi_txn txn;
 	int ret;
 
+	if (!READ_ONCE(qmi->fw_ready))
+		return -ESHUTDOWN;
+
 	req.enablefwlog_valid = 1;
 	req.enablefwlog = fw_log_mode;
 
@@ -837,7 +854,7 @@ ath10k_qmi_ind_register_send_sync_msg(struct ath10k_qmi *qmi)
 
 	if (resp.fw_status_valid) {
 		if (resp.fw_status & QMI_WLFW_FW_READY_V01)
-			qmi->fw_ready = true;
+			WRITE_ONCE(qmi->fw_ready, true);
 	}
 	ath10k_dbg(ar, ATH10K_DBG_QMI, "qmi indication register request completed\n");
 	return 0;
@@ -856,7 +873,7 @@ static void ath10k_qmi_event_server_arrive(struct ath10k_qmi *qmi)
 	if (ret)
 		return;
 
-	if (qmi->fw_ready) {
+	if (READ_ONCE(qmi->fw_ready)) {
 		ath10k_snoc_fw_indication(ar, ATH10K_QMI_EVENT_FW_READY_IND);
 		return;
 	}
@@ -981,6 +998,7 @@ static int ath10k_qmi_event_fw_ready_ind(struct ath10k_qmi *qmi)
 	struct ath10k *ar = qmi->ar;
 
 	ath10k_dbg(ar, ATH10K_DBG_QMI, "wifi fw ready event received\n");
+	WRITE_ONCE(qmi->fw_ready, true);
 	ath10k_snoc_fw_indication(ar, ATH10K_QMI_EVENT_FW_READY_IND);
 
 	return 0;
@@ -1055,7 +1073,7 @@ static void ath10k_qmi_del_server(struct qmi_handle *qmi_hdl,
 	struct ath10k_qmi *qmi =
 		container_of(qmi_hdl, struct ath10k_qmi, qmi_hdl);
 
-	qmi->fw_ready = false;
+	WRITE_ONCE(qmi->fw_ready, false);
 
 	/*
 	 * The del_server event is to be processed only if coming from
