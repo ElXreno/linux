@@ -291,6 +291,47 @@
 	firmware-name = "crnv21.bin", "crbtfw21.tlv";
 };
 
+&camss {
+	ports {
+		port@2 {
+			csiphy2_ep: endpoint {
+				data-lanes = <0 1 2 3>;
+				remote-endpoint = <&imx355_ep>;
+			};
+		};
+	};
+};
+
+&cci1_i2c0 {
+	camera@1a {
+		compatible = "sony,imx355";
+		reg = <0x1a>;
+
+		reset-gpios = <&tlmm 25 GPIO_ACTIVE_LOW>;
+		pinctrl-0 = <&cam_mclk1_default &cam_ultra_reset_default>;
+		pinctrl-names = "default";
+
+		clocks = <&camcc CAMCC_MCLK1_CLK>;
+		assigned-clocks = <&camcc CAMCC_MCLK1_CLK>;
+		assigned-clock-rates = <19200000>;
+
+		avdd-supply = <&vreg_l7p>;
+		dvdd-supply = <&vreg_l2p>;
+		dovdd-supply = <&vreg_l5p>;
+
+		orientation = <1>;
+		rotation = <90>;
+
+		port {
+			imx355_ep: endpoint {
+				data-lanes = <1 2 3 4>;
+				link-frequencies = /bits/ 64 <360000000>;
+				remote-endpoint = <&csiphy2_ep>;
+			};
+		};
+	};
+};
+
 &cont_splash_mem {
 	reg = <0x0 0x9c000000 0x0 0x1700000>;
 	iommu-addresses = <&mdss 0x0 0x9c000000 0x0 0x1700000>;
@@ -579,6 +620,20 @@
 };
 
 &tlmm {
+	cam_mclk1_default: cam-mclk1-default-state {
+		pins = "gpio14";
+		function = "cam_mclk";
+		drive-strength = <2>;
+		bias-disable;
+	};
+
+	cam_ultra_reset_default: cam-ultra-reset-default-state {
+		pins = "gpio25";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
+	};
+
 	haptics_reset_default: haptics-reset-default-state {
 		pins = "gpio4";
 		function = "gpio";
