@@ -396,6 +396,19 @@
 	enable-gpios = <&tlmm 100 GPIO_ACTIVE_HIGH>;
 };
 
+&pm6150l_flash {
+	status = "okay";
+
+	led-2 {
+		function = LED_FUNCTION_FLASH;
+		color = <LED_COLOR_ID_YELLOW>;
+		led-sources = <2>;
+		led-max-microamp = <150000>;
+		flash-max-microamp = <1000000>;
+		flash-max-timeout-us = <1280000>;
+	};
+};
+
 &pm6150l_gpios {
 	haptics_int_default: haptics-int-default-state {
 		pins = "gpio10";
